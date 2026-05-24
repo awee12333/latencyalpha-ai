@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LatencyAlpha — Execution Quality Intelligence</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#050505;--surf:#111111;--primary:#22C55E;--accent:#F97316;--text:#F8FAFC;--muted:#A1A1AA;--border:rgba(255,255,255,0.08)}
+body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;display:flex;height:100vh;overflow:hidden}
+.sidebar{width:240px;background:var(--surf);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:24px 0;flex-shrink:0}
+.logo{padding:0 24px 24px;font-size:18px;font-weight:700;color:var(--primary);letter-spacing:-0.5px}
+.logo span{color:var(--muted);font-weight:400}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 24px;cursor:pointer;color:var(--muted);font-size:14px;transition:all 0.15s;border-left:3px solid transparent}
+.nav-item:hover{color:var(--text);background:rgba(255,255,255,0.04)}
+.nav-item.active{color:var(--primary);background:rgba(34,197,94,0.08);border-left-color:var(--primary)}
+.nav-icon{width:16px;height:16px;opacity:0.7}
+.sidebar-footer{margin-top:auto;padding:16px 24px;border-top:1px solid var(--border)}
+.agent-status{font-size:12px;color:var(--muted)}
+.agent-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--primary);margin-right:6px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+.main{flex:1;overflow-y:auto;padding:32px}
+.page{display:none}
+.page.active{display:block}
+.page-header{margin-bottom:28px}
+.page-title{font-size:24px;font-weight:700;margin-bottom:4px}
+.page-sub{color:var(--muted);font-size:14px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:24px}
+.card{background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:20px}
+.card:hover{border-color:rgba(34,197,94,0.3)}
+.metric-label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px}
+.metric-value{font-size:28px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.metric-value.green{color:var(--primary)}
+.metric-value.orange{color:var(--accent)}
+.metric-delta{font-size:12px;margin-top:4px}
+.metric-delta.up{color:var(--primary)}
+.metric-delta.down{color:#EF4444}
+.card-title{font-size:14px;font-weight:600;margin-bottom:16px;color:var(--text)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:10px 12px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);border-bottom:1px solid var(--border)}
+td{padding:10px 12px;font-size:13px;border-bottom:1px solid rgba(255,255,255,0.04);font-family:'JetBrains Mono',monospace}
+tr:hover td{background:rgba(255,255,255,0.02)}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500}
+.badge-green{background:rgba(34,197,94,0.15);color:#22C55E}
+.badge-orange{background:rgba(249,115,22,0.15);color:#F97316}
+.badge-red{background:rgba(239,68,68,0.15);color:#EF4444}
+.badge-blue{background:rgba(59,130,246,0.15);color:#3B82F6}
+canvas{width:100%;height:160px}
+.bar-row{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:13px}
+.bar-label{width:120px;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-track{flex:1;height:8px;background:rgba(255,255,255,0.06);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;background:var(--primary);transition:width 0.6s ease}
+.bar-fill.orange{background:var(--accent)}
+.bar-fill.red{background:#EF4444}
+.bar-val{width:60px;text-align:right;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:12px}
+.section-title{font-size:16px;font-weight:600;margin-bottom:16px}
+</style>
+</head>
+<body>
+<nav class="sidebar">
+  <div class="logo">Latency<span>Alpha</span></div>
+  <div class="nav-item active" onclick="showPage('fill')">
+    <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+    Fill Quality Board
+  </div>
+  <div class="nav-item" onclick="showPage('latency')">
+    <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+    Venue Latency Map
+  </div>
+  <div class="nav-item" onclick="showPage('slippage')">
+    <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/></svg>
+    Slippage Breakdown
+  </div>
+  <div class="nav-item" onclick="showPage('alpha')">
+    <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
+    Alpha Signals
+  </div>
+  <div class="nav-item" onclick="showPage('route')">
+    <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+    Route Optimizer
+  </div>
+  <div class="sidebar-footer">
+    <div class="agent-status"><span class="agent-dot"></span>7 agents active</div>
+    <div style="font-size:11px;color:var(--muted);margin-top:4px">16M tokens/day</div>
+  </div>
+</nav>
+<main class="main">
+  <!-- Fill Quality Board -->
+  <div class="page active" id="page-fill">
+    <div class="page-header">
+      <div class="page-title">Fill Quality Board</div>
+      <div class="page-sub">Real-time execution quality across venues and strategies</div>
+    </div>
+    <div class="grid-4">
+      <div class="card"><div class="metric-label">Fill Rate</div><div class="metric-value green">98.4%</div><div class="metric-delta up">↑ 0.3% vs yesterday</div></div>
+      <div class="card"><div class="metric-label">Avg Latency</div><div class="metric-value">42ms</div><div class="metric-delta up">↓ 8ms improvement</div></div>
+      <div class="card"><div class="metric-label">Avg Slippage</div><div class="metric-value orange">1.8bps</div><div class="metric-delta down">↑ 0.2bps vs target</div></div>
+      <div class="card"><div class="metric-label">Alpha Captured</div><div class="metric-value green">$84.2K</div><div class="metric-delta up">↑ 12% this week</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Recent Fills</div>
+      <table>
+        <thead><tr><th>Order ID</th><th>Pair</th><th>Venue</th><th>Size</th><th>Expected</th><th>Actual</th><th>Slippage</th><th>Latency</th><th>Quality</th></tr></thead>
+        <tbody>
+          <tr><td>ORD-8821</td><td>ETH/USDC</td><td>Hyperliquid</td><td>$42,000</td><td>$2,841.20</td><td>$2,840.95</td><td>0.9bps</td><td>38ms</td><td><span class="badge badge-green">Excellent</span></td></tr>
+          <tr><td>ORD-8820</td><td>BTC/USDT</td><td>Binance</td><td>$120,000</td><td>$67,450.00</td><td>$67,438.50</td><td>1.7bps</td><td>52ms</td><td><span class="badge badge-green">Good</span></td></tr>
+          <tr><td>ORD-8819</td><td>SOL/USDC</td><td>Jupiter</td><td>$18,500</td><td>$142.80</td><td>$142.54</td><td>18.2bps</td><td>91ms</td><td><span class="badge badge-orange">Poor</span></td></tr>
+          <tr><td>ORD-8818</td><td>ARB/USDT</td><td>OKX</td><td>$9,200</td><td>$1.284</td><td>$1.283</td><td>0.8bps</td><td>44ms</td><td><span class="badge badge-green">Excellent</span></td></tr>
+          <tr><td>ORD-8817</td><td>ETH/USDC</td><td>dYdX</td><td>$55,000</td><td>$2,840.00</td><td>$2,836.20</td><td>13.4bps</td><td>78ms</td><td><span class="badge badge-red">Failed</span></td></tr>
+          <tr><td>ORD-8816</td><td>BTC/USDC</td><td>Coinbase</td><td>$88,000</td><td>$67,420.00</td><td>$67,418.10</td><td>0.3bps</td><td>29ms</td><td><span class="badge badge-green">Excellent</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Venue Latency Map -->
+  <div class="page" id="page-latency">
+    <div class="page-header">
+      <div class="page-title">Venue Latency Map</div>
+      <div class="page-sub">P50/P95/P99 latency per venue over last 24h</div>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">Latency by Venue (ms)</div>
+      <div class="bar-row"><div class="bar-label">Coinbase</div><div class="bar-track"><div class="bar-fill" style="width:18%"></div></div><div class="bar-val">29ms</div></div>
+      <div class="bar-row"><div class="bar-label">Hyperliquid</div><div class="bar-track"><div class="bar-fill" style="width:24%"></div></div><div class="bar-val">38ms</div></div>
+      <div class="bar-row"><div class="bar-label">Binance</div><div class="bar-track"><div class="bar-fill" style="width:33%"></div></div><div class="bar-val">52ms</div></div>
+      <div class="bar-row"><div class="bar-label">OKX</div><div class="bar-track"><div class="bar-fill" style="width:28%"></div></div><div class="bar-val">44ms</div></div>
+      <div class="bar-row"><div class="bar-label">dYdX</div><div class="bar-track"><div class="bar-fill orange" style="width:49%"></div></div><div class="bar-val">78ms</div></div>
+      <div class="bar-row"><div class="bar-label">Jupiter</div><div class="bar-track"><div class="bar-fill orange" style="width:57%"></div></div><div class="bar-val">91ms</div></div>
+      <div class="bar-row"><div class="bar-label">Uniswap V3</div><div class="bar-track"><div class="bar-fill red" style="width:82%"></div></div><div class="bar-val">131ms</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Venue Health Summary</div>
+      <table>
+        <thead><tr><th>Venue</th><th>P50</th><th>P95</th><th>P99</th><th>Fill Rate</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Coinbase</td><td>29ms</td><td>48ms</td><td>72ms</td><td>99.2%</td><td><span class="badge badge-green">Healthy</span></td></tr>
+          <tr><td>Hyperliquid</td><td>38ms</td><td>61ms</td><td>89ms</td><td>98.8%</td><td><span class="badge badge-green">Healthy</span></td></tr>
+          <tr><td>Binance</td><td>52ms</td><td>84ms</td><td>120ms</td><td>98.1%</td><td><span class="badge badge-green">Healthy</span></td></tr>
+          <tr><td>OKX</td><td>44ms</td><td>71ms</td><td>98ms</td><td>97.9%</td><td><span class="badge badge-green">Healthy</span></td></tr>
+          <tr><td>dYdX</td><td>78ms</td><td>142ms</td><td>210ms</td><td>94.2%</td><td><span class="badge badge-orange">Degraded</span></td></tr>
+          <tr><td>Jupiter</td><td>91ms</td><td>168ms</td><td>280ms</td><td>91.5%</td><td><span class="badge badge-orange">Degraded</span></td></tr>
+          <tr><td>Uniswap V3</td><td>131ms</td><td>240ms</td><td>410ms</td><td>87.3%</td><td><span class="badge badge-red">Critical</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Slippage Breakdown -->
+  <div class="page" id="page-slippage">
+    <div class="page-header">
+      <div class="page-title">Slippage Breakdown</div>
+      <div class="page-sub">Realized vs expected slippage by pair, venue, and size</div>
+    </div>
+    <div class="grid-4">
+      <div class="card"><div class="metric-label">Avg Slippage</div><div class="metric-value orange">1.8bps</div></div>
+      <div class="card"><div class="metric-label">Target</div><div class="metric-value green">1.5bps</div></div>
+      <div class="card"><div class="metric-label">Worst Pair</div><div class="metric-value">SOL/USDC</div></div>
+      <div class="card"><div class="metric-label">Best Venue</div><div class="metric-value green">Coinbase</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Slippage by Pair</div>
+      <div class="bar-row"><div class="bar-label">BTC/USDC</div><div class="bar-track"><div class="bar-fill" style="width:20%"></div></div><div class="bar-val">0.3bps</div></div>
+      <div class="bar-row"><div class="bar-label">ETH/USDC</div><div class="bar-track"><div class="bar-fill" style="width:35%"></div></div><div class="bar-val">1.1bps</div></div>
+      <div class="bar-row"><div class="bar-label">ARB/USDT</div><div class="bar-track"><div class="bar-fill" style="width:52%"></div></div><div class="bar-val">1.8bps</div></div>
+      <div class="bar-row"><div class="bar-label">SOL/USDC</div><div class="bar-track"><div class="bar-fill orange" style="width:74%"></div></div><div class="bar-val">5.7bps</div></div>
+      <div class="bar-row"><div class="bar-label">MATIC/USDT</div><div class="bar-track"><div class="bar-fill orange" style="width:68%"></div></div><div class="bar-val">4.2bps</div></div>
+    </div>
+  </div>
+
+  <!-- Alpha Signals -->
+  <div class="page" id="page-alpha">
+    <div class="page-header">
+      <div class="page-title">Alpha Signals</div>
+      <div class="page-sub">Execution inefficiencies and exploitable edge detected by agents</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Active Alpha Opportunities</div>
+      <table>
+        <thead><tr><th>Signal</th><th>Venue</th><th>Pair</th><th>Edge</th><th>Confidence</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr><td>Latency arb window</td><td>dYdX vs Hyperliquid</td><td>ETH/USDC</td><td>4.2bps</td><td><span class="badge badge-green">High</span></td><td><span class="badge badge-blue">Route shift</span></td></tr>
+          <tr><td>Slippage spike</td><td>Jupiter</td><td>SOL/USDC</td><td>12.1bps</td><td><span class="badge badge-green">High</span></td><td><span class="badge badge-orange">Avoid</span></td></tr>
+          <tr><td>Fee tier mismatch</td><td>Uniswap V3</td><td>ARB/ETH</td><td>2.8bps</td><td><span class="badge badge-blue">Medium</span></td><td><span class="badge badge-blue">Rebalance</span></td></tr>
+          <tr><td>Spread compression</td><td>Coinbase</td><td>BTC/USDC</td><td>1.1bps</td><td><span class="badge badge-blue">Medium</span></td><td><span class="badge badge-green">Capture</span></td></tr>
+          <tr><td>Queue priority loss</td><td>Binance</td><td>ETH/USDT</td><td>3.5bps</td><td><span class="badge badge-orange">Low</span></td><td><span class="badge badge-blue">Monitor</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Route Optimizer -->
+  <div class="page" id="page-route">
+    <div class="page-header">
+      <div class="page-title">Route Optimizer</div>
+      <div class="page-sub">Agent-recommended routing changes to improve fill quality</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Routing Recommendations</div>
+      <table>
+        <thead><tr><th>Pair</th><th>Current Route</th><th>Recommended</th><th>Expected Gain</th><th>Confidence</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>ETH/USDC</td><td>dYdX</td><td>Hyperliquid</td><td>4.2bps</td><td><span class="badge badge-green">High</span></td><td><span class="badge badge-green">Applied</span></td></tr>
+          <tr><td>SOL/USDC</td><td>Jupiter</td><td>Coinbase</td><td>12.1bps</td><td><span class="badge badge-green">High</span></td><td><span class="badge badge-orange">Pending</span></td></tr>
+          <tr><td>BTC/USDT</td><td>Binance</td><td>Coinbase</td><td>1.4bps</td><td><span class="badge badge-blue">Medium</span></td><td><span class="badge badge-blue">Review</span></td></tr>
+          <tr><td>ARB/USDT</td><td>OKX</td><td>OKX</td><td>0bps</td><td><span class="badge badge-blue">Medium</span></td><td><span class="badge badge-green">Optimal</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<script>
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+</script>
+</body>
+</html>
